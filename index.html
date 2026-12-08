@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monthly Progress Tracker v3.2 — Cloud</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Tahoma,sans-serif}
+body{background:var(--bg);color:var(--text);padding:20px;transition:.3s}
+.page{max-width:1100px;margin:0 auto;background:var(--card);border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.15);overflow:hidden}
+/* ===== THEMES ===== */
+body[data-theme="black"]{--bg:#121212;--card:#1e1e1e;--card2:#181818;--header:linear-gradient(135deg,#333,#111);--thead:#444;--text:#eee;--muted:#888;--border:#333;--accent:#FFD54F;--soft:#242424}
+body[data-theme="white"]{--bg:#f0f4f8;--card:#ffffff;--card2:#f7fafc;--header:linear-gradient(135deg,#667eea,#764ba2);--thead:#4c51bf;--text:#2d3748;--muted:#718096;--border:#e2e8f0;--accent:#4c51bf;--soft:#f7fafc}
+body[data-theme="gold"]{--bg:#1c1500;--card:#2e2400;--card2:#261d00;--header:linear-gradient(135deg,#b8860b,#7a5c00);--thead:#8a6d00;--text:#fff6d9;--muted:#b09a55;--border:#4d3d0a;--accent:#FFD54F;--soft:#332800}
+body[data-theme="rainbow"]{--bg:linear-gradient(135deg,#1a0533,#0d1b4a);--card:rgba(255,255,255,.08);--card2:rgba(255,255,255,.05);--header:linear-gradient(135deg,#e53e3e,#dd6b20,#d69e2e,#38a169,#3182ce,#805ad5);--thead:rgba(0,0,0,.45);--text:#fff;--muted:rgba(255,255,255,.65);--border:rgba(255,255,255,.18);--accent:#fff;--soft:rgba(255,255,255,.07)}
+body[data-theme="rainbow"] .page{background:rgba(20,10,50,.7);backdrop-filter:blur(10px)}
+body[data-theme="black"] .page{background:#1e1e1e}
+body[data-theme="gold"] .page{background:#2e2400}
+/* ===== HEADER ===== */
+header{background:var(--header);color:#fff;padding:28px 30px}
+header h1{font-size:24px;margin-bottom:4px;text-shadow:0 1px 4px rgba(0,0,0,.3)}
+header p{opacity:.9;font-size:13px}
+.controls{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.controls select{padding:7px 10px;border:none;border-radius:8px;font-size:14px}
+.controls button{padding:8px 16px;border:none;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;transition:.2s;color:#fff}
+.btn-pdf{background:#48bb78}.btn-pdf:hover{background:#38a169}
+.btn-reset{background:#fc8181}.btn-reset:hover{background:#f56565}
+.btn-theme{background:rgba(255,255,255,.25)}.btn-theme:hover{background:rgba(255,255,255,.4)}
+.btn-add{background:#3182ce}.btn-add:hover{background:#2b6cb0}
+/* ===== GLOBAL PROGRESS ===== */
+.global{padding:20px 30px;background:var(--card2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px}
+.global .bar{flex:1;height:16px;background:var(--border);border-radius:99px;overflow:hidden}
+.global .fill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#48bb78,#38b2ac);transition:.4s}
+.global span{font-weight:700;font-size:18px;color:var(--accent)}
+/* ===== TABLE ===== */
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{background:var(--thead);color:#fff;padding:10px 6px;font-size:12px;text-transform:uppercase;letter-spacing:.4px;position:sticky;top:0}
+tbody td{border-bottom:1px solid var(--border);padding:7px 6px;text-align:center;color:var(--text)}
+tbody tr:nth-child(even){background:var(--soft)}
+tbody tr:hover{background:var(--border)}
+.day-cell{font-weight:600;text-align:left;padding-left:12px;white-space:nowrap}
+.day-name{font-size:11px;color:var(--muted);font-weight:400}
+input[type=number]{width:52px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;text-align:center;font-size:13px;background:var(--card);color:var(--text)}
+input[type=number]:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+/* Checkbox cell (first activity) */
+.check-cell{cursor:pointer}
+.taskcheck{width:28px;height:28px;border-radius:8px;border:2px solid var(--accent);background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:16px;color:var(--accent);padding:0;transition:.15s}
+.check-cell.on .taskcheck{background:var(--accent);color:#111}
+/* Editable activities */
+.act-head{position:relative}
+.act-name{background:transparent;border:none;border-bottom:1px dashed rgba(255,255,255,.5);color:#fff;font-weight:700;font-size:12px;text-align:center;width:85px;outline:none;cursor:text;text-transform:none;letter-spacing:0}
+.act-name:focus{border-bottom-color:#fff}
+.act-dot{display:block;margin:2px auto 0;width:10px;height:10px;border-radius:50%}
+.act-head .pen{position:absolute;top:2px;right:2px;font-size:10px;opacity:.6}
+.act-head .type-tag{font-size:9px;opacity:.7;letter-spacing:0}
+.del-act{background:none;border:none;color:#fc8181;cursor:pointer;font-size:11px;padding:0 2px}
+.total-day{font-weight:700;color:var(--accent)}
+/* ===== CHARTS ===== */
+.charts{display:flex;gap:20px;flex-wrap:wrap;padding:25px 30px;background:var(--card2)}
+.chart-box{flex:1;min-width:280px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.chart-box h2{font-size:15px;margin-bottom:14px;color:var(--accent)}
+#pieChart{display:block;margin:0 auto}
+.legend{display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:13px}
+.legend div{display:flex;align-items:center;gap:8px;color:var(--text)}
+.dot{width:12px;height:12px;border-radius:3px;display:inline-block}
+.bar-row{margin-bottom:14px}
+.bar-row label{font-size:13px;display:flex;justify-content:space-between;margin-bottom:4px;flex-wrap:wrap;color:var(--text)}
+.bar-row label b{color:var(--accent)}
+.bar-track{height:12px;background:var(--border);border-radius:99px;overflow:hidden}
+.bar-fill{height:100%;width:0%;border-radius:99px;transition:.4s}
+/* ===== BATTERY (Prayer chart) ===== */
+.battery-wrap{display:flex;align-items:center;justify-content:center;gap:24px;padding:10px 0}
+.battery{position:relative;width:64px;height:200px;border:3px solid var(--border-medium,#888);border-radius:14px;background:var(--card2);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.battery::before{content:'';position:absolute;top:-10px;left:50%;transform:translateX(-50%);width:28px;height:8px;background:var(--border-medium,#888);border-radius:4px 4px 0 0}
+.battery-level{width:100%;transition:height .5s ease,background .3s;display:flex;align-items:flex-start;justify-content:center}
+.battery-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;color:var(--text);text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.battery-info{font-size:13px;color:var(--text);line-height:1.7}
+.battery-info b{color:var(--accent);font-size:16px}
+/* ===== TIME SUMMARY ===== */
+.time-summary{padding:25px 30px;background:var(--card);border-top:1px solid var(--border)}
+.time-summary h2{font-size:15px;color:var(--accent);margin-bottom:14px}
+.time-note{font-size:12px;color:var(--muted);margin-bottom:10px}
+.time-table{width:100%;border-collapse:collapse;font-size:14px}
+.time-table th{background:var(--soft);color:var(--muted);padding:10px;text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+.time-table td{padding:10px;border-bottom:1px solid var(--border);color:var(--text)}
+.time-table td:first-child{font-weight:600}
+.time-table .num{font-weight:700;text-align:right}
+footer{text-align:center;padding:14px;font-size:11px;color:var(--muted)}
+/* ===== THEME MODAL ===== */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal .box{background:var(--card);border-radius:16px;padding:24px;width:100%;max-width:380px;box-shadow:0 16px 48px rgba(0,0,0,.4)}
+.modal h3{color:var(--accent);margin-bottom:16px}
+.theme-opt{display:flex;align-items:center;gap:14px;padding:14px;border-radius:12px;border:2px solid var(--border);margin-bottom:10px;cursor:pointer;color:var(--text)}
+.theme-opt.on{border-color:var(--accent)}
+.swatch{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+@media print{body{background:#fff;padding:0}.page{box-shadow:none;border-radius:0;max-width:100%}.controls button,.no-print{display:none!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4 landscape;margin:10mm}.charts,.time-summary{page-break-inside:avoid}}
+
+/* ===== CLOUD / AUTH ===== */
+.auth-overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;z-index:500;padding:18px}
+.auth-box{width:100%;max-width:420px;background:var(--card);color:var(--text);border-radius:16px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.auth-box h2{color:var(--accent);margin-bottom:8px}.auth-box p{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:16px}
+.auth-box input{width:100%;padding:11px 12px;margin:6px 0;border:1px solid var(--border);border-radius:8px;background:var(--card2);color:var(--text);font-size:14px}
+.auth-actions{display:flex;gap:8px;margin-top:10px}.auth-actions button{flex:1;padding:10px;border:0;border-radius:8px;cursor:pointer;font-weight:700}
+.auth-primary{background:var(--accent);color:#fff}.auth-secondary{background:var(--soft);color:var(--text)}
+.auth-msg{min-height:18px;margin-top:10px;font-size:12px;color:var(--muted)}
+.cloud-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:12px}
+.cloud-status{padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff}
+.cloud-user{opacity:.9;color:#fff}.btn-cloud{background:#805ad5!important}.btn-logout{background:#718096!important}
+@media(max-width:700px){body{padding:0}.page{border-radius:0;max-width:none}.charts{padding:18px 12px}.time-summary{padding:18px 12px}header{padding:20px 16px}.global{padding:16px}.cloud-bar{margin-top:8px}.auth-box{padding:20px}}
+
+</style>
+</head>
+<body data-theme="white">
+<div class="page">
+<header>
+  <h1>📋 Monthly Progress Tracker — 2026 → 2030</h1>
+  <p>Your own custom activities — saved automatically · ✏️ Click a name to edit it · The <b>first 5 activities</b> are ✔️ daily checks, all others are hours</p>
+  <div class="controls">
+    <select id="month" class="no-print"></select>
+    <select id="year" class="no-print"></select>
+    <button class="btn-add no-print" onclick="addActivity()">➕ Add activity</button>
+    <button class="btn-pdf no-print" onclick="window.print()">🖨️ Export to PDF</button>
+    <button class="btn-reset no-print" onclick="resetMonth()">🗑️ Reset</button>
+    <button class="btn-theme no-print" onclick="openThemes()">🎨 Theme</button>
+    <button class="btn-cloud no-print" onclick="openLogin()">☁️ Login / Sync</button>
+    <button class="btn-logout no-print" id="logoutBtn" onclick="signOutUser()" style="display:none">↪ Logout</button>
+    <div class="cloud-bar no-print">
+      <span class="cloud-status" id="cloudStatus">☁️ Local mode</span>
+      <span class="cloud-user" id="cloudUser"></span>
+    </div>
+  </div>
+</header>
+<div class="global">
+  <b>Overall progress:</b>
+  <div class="bar"><div class="fill" id="globalFill"></div></div>
+  <span id="globalPct">0%</span>
+</div>
+<table>
+  <thead><tr id="thead-row"></tr></thead>
+  <tbody id="tbody"></tbody>
+</table>
+<div class="charts">
+  <div class="chart-box">
+    <h2>🥧 Hours breakdown</h2>
+    <canvas id="pieChart" width="240" height="240"></canvas>
+    <div class="legend" id="pieLegend"></div>
+  </div>
+  <div class="chart-box">
+    <h2 id="battery-title">🔋 Check tracker</h2>
+    <div class="battery-wrap">
+      <div class="battery">
+        <div class="battery-level" id="battery-level" style="height:0%;background:#38a169"></div>
+        <div class="battery-pct" id="battery-pct">0%</div>
+      </div>
+      <div class="battery-info" id="battery-info"></div>
+    </div>
+  </div>
+  <div class="chart-box">
+    <h2>📊 Progress by activity — all included</h2>
+    <div id="bars"></div>
+  </div>
+</div>
+<div class="time-summary">
+  <h2>⏳ Time Summary — Weekly & Monthly (hours)</h2>
+  <div class="time-note" id="time-note"></div>
+  <table class="time-table">
+    <thead><tr>
+      <th>Activity</th>
+      <th>Week 1<br><small>(days 1–7)</small></th>
+      <th>Week 2<br><small>(days 8–14)</small></th>
+      <th>Week 3<br><small>(days 15–21)</small></th>
+      <th>Week 4<br><small>(days 22–28)</small></th>
+      <th>Week 5<br><small>(days 29–31)</small></th>
+      <th>📅 Monthly Total</th>
+    </tr></thead>
+    <tbody id="timeBody"></tbody>
+  </table>
+</div>
+<footer>Auto-saved · Export via "Print → Save as PDF"</footer>
+</div>
+
+<!-- THEME MODAL -->
+<div id="m-theme" class="modal" style="display:none">
+  <div class="box">
+    <h3>🎨 Choose your theme</h3>
+    <div class="theme-opt" data-t="black" onclick="setTheme('black')">
+      <div class="swatch" style="background:#121212;border:2px solid #444">🖤</div>
+      <div><b>Black Carbon</b><br><small style="color:var(--muted)">Sleek & elegant</small></div>
+    </div>
+    <div class="theme-opt" data-t="white" onclick="setTheme('white')">
+      <div class="swatch" style="background:linear-gradient(135deg,#667eea,#764ba2)">💎</div>
+      <div><b>White Diamond</b><br><small style="color:var(--muted)">Clean & pure</small></div>
+    </div>
+    <div class="theme-opt" data-t="gold" onclick="setTheme('gold')">
+      <div class="swatch" style="background:linear-gradient(135deg,#b8860b,#FFD54F)">👑</div>
+      <div><b>Golden</b><br><small style="color:var(--muted)">Luxury & warmth</small></div>
+    </div>
+    <div class="theme-opt" data-t="rainbow" onclick="setTheme('rainbow')">
+      <div class="swatch" style="background:conic-gradient(#e53e3e,#d69e2e,#38a169,#3182ce,#805ad5,#e53e3e)">🌈</div>
+      <div><b>Rainbow Mix</b><br><small style="color:var(--muted)">All the colors</small></div>
+    </div>
+    <button style="width:100%;padding:10px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer" onclick="document.getElementById('m-theme').style.display='none'">Close</button>
+  </div>
+</div>
+
+<!-- CLOUD LOGIN -->
+<div id="auth-overlay" class="auth-overlay" style="display:none">
+  <div class="auth-box">
+    <h2>☁️ Monthly Tracker Login</h2>
+    <p>Sign in with the same email and password on your PC and phone. Your tracker data is stored in the cloud and synchronized between devices.</p>
+    <input id="auth-email" type="email" autocomplete="email" placeholder="Email address">
+    <input id="auth-password" type="password" autocomplete="current-password" placeholder="Password">
+    <div class="auth-actions">
+      <button class="auth-primary" onclick="signInUser()">Sign in</button>
+      <button class="auth-secondary" onclick="signUpUser()">Create account</button>
+    </div>
+    <div class="auth-msg" id="auth-msg"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase_config.js"></script>
+<script>
+/* ================================================================
+   MONTHLY PROGRESS TRACKER v3.2 — free edition (English)
+   ✅ Activities #1–#5 = daily ✔️ checkboxes (count toward Score)
+   ✅ Battery chart 🔋 for the first check activity
+   ✅ Time Summary excludes all daily checks (hours only)
+   ✅ Pie + Bars include ALL activities
+   ================================================================ */
+
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const FIRST_YEAR=2026, LAST_YEAR=2030;
+const PALETTE=['#e53e3e','#dd6b20','#d69e2e','#38a169','#38b2ac','#3182ce','#805ad5','#3182ce','#e53e3e','#38a169'];
+const CHECK_COUNT=5; // First 5 activities are daily checks; the rest are hours.
+
+/* --- Default activities: first 5 are daily CHECKS, the rest are HOURS --- */
+const DEFAULT_ACTS=[
+  {name:'Prayer',color:'#e53e3e',type:'check'},
+  {name:'Reading',color:'#d69e2e',type:'check'},
+  {name:'Meditation',color:'#38a169',type:'check'},
+  {name:'Water Goal',color:'#38b2ac',type:'check'},
+  {name:'Early Wake-Up',color:'#805ad5',type:'check'},
+  {name:'Internet',color:'#d69e2e',type:'hours'},
+  {name:'Thesis',color:'#3182ce',type:'hours'},
+  {name:'Paper',color:'#38a169',type:'hours'},
+  {name:'HSK',color:'#805ad5',type:'hours'},
+  {name:'Sport',color:'#dd6b20',type:'hours'},
+  {name:'Free Time',color:'#38b2ac',type:'hours'}
+];
+
+/* --- Persistence: local cache + optional Supabase cloud sync --- */
+let currentUser=null;
+let cloudSyncInProgress=false;
+
+function actsKey(){ return 'tracker_activities_v32'; }
+function dataKey(){ return `tracker_${yearSel.value}_${monthSel.value}`; }
+
+function cloudClient(){
+  if(!window.supabase || !window.SUPABASE_URL || !window.SUPABASE_PUBLISHABLE_KEY) return null;
+  if(String(window.SUPABASE_URL).includes('YOUR_') || String(window.SUPABASE_PUBLISHABLE_KEY).includes('YOUR_')) return null;
+  if(!window._trackerSupabase) window._trackerSupabase=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_PUBLISHABLE_KEY);
+  return window._trackerSupabase;
+}
+function setCloudStatus(msg){
+  const el=document.getElementById('cloudStatus'); if(el) el.textContent=msg;
+}
+function showAuthMsg(msg){ const el=document.getElementById('auth-msg'); if(el) el.textContent=msg||''; }
+function openLogin(){ document.getElementById('auth-overlay').style.display='flex'; showAuthMsg(''); }
+function closeLogin(){ document.getElementById('auth-overlay').style.display='none'; }
+
+async function signUpUser(){
+  const sb=cloudClient(); if(!sb){showAuthMsg('Cloud is not configured yet. Add your Supabase URL and publishable key to supabase_config.js.');return;}
+  const email=document.getElementById('auth-email').value.trim();
+  const password=document.getElementById('auth-password').value;
+  if(!email||password.length<6){showAuthMsg('Enter a valid email and a password of at least 6 characters.');return;}
+  showAuthMsg('Creating account…');
+  const {data,error}=await sb.auth.signUp({email,password});
+  if(error){showAuthMsg(error.message);return;}
+  if(data.session){showAuthMsg('Account created. Signing you in…'); await onUserReady(data.user);}
+  else showAuthMsg('Account created. Check your email to confirm the account, then sign in.');
+}
+
+async function signInUser(){
+  const sb=cloudClient(); if(!sb){showAuthMsg('Cloud is not configured yet. Add your Supabase URL and publishable key to supabase_config.js.');return;}
+  const email=document.getElementById('auth-email').value.trim();
+  const password=document.getElementById('auth-password').value;
+  if(!email||!password){showAuthMsg('Enter your email and password.');return;}
+  showAuthMsg('Signing in…');
+  const {data,error}=await sb.auth.signInWithPassword({email,password});
+  if(error){showAuthMsg(error.message);return;}
+  await onUserReady(data.user);
+}
+
+async function signOutUser(){
+  const sb=cloudClient();
+  if(sb) await sb.auth.signOut();
+  currentUser=null;
+  document.getElementById('logoutBtn').style.display='none';
+  document.getElementById('cloudUser').textContent='';
+  setCloudStatus('☁️ Local mode');
+}
+
+async function onUserReady(user){
+  currentUser=user;
+  document.getElementById('logoutBtn').style.display='inline-block';
+  document.getElementById('cloudUser').textContent=user?.email||'';
+  setCloudStatus('☁️ Syncing…');
+  closeLogin();
+  await loadCloudState();
+  setCloudStatus('☁️ Synced');
+  buildTable();
+}
+
+async function loadCloudState(){
+  const sb=cloudClient(); if(!sb||!currentUser) return;
+  try{
+    const {data:actRow,error:actErr}=await sb.from('tracker_activities').select('activities').eq('user_id',currentUser.id).maybeSingle();
+    if(actErr) throw actErr;
+    if(actRow?.activities){
+      localStorage.setItem(actsKey(),JSON.stringify(actRow.activities));
+    }else{
+      await cloudSaveActivities(loadActs());
+    }
+
+    // Import existing local month data only when the cloud has no row for that month.
+    const localKeys=[];
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(/^tracker_\\d{4}_\\d{1,2}$/.test(k||'')) localKeys.push(k);
+    }
+    for(const key of localKeys){
+      const parts=key.split('_'); const y=+parts[1],m=+parts[2];
+      let local={}; try{local=JSON.parse(localStorage.getItem(key))||{};}catch(e){}
+      const {data:row,error}=await sb.from('tracker_months').select('data').eq('user_id',currentUser.id).eq('year',y).eq('month',m).maybeSingle();
+      if(error) throw error;
+      if(row?.data){ localStorage.setItem(key,JSON.stringify(row.data)); }
+      else if(Object.keys(local).length){ await cloudSaveMonth(y,m,local); }
+    }
+
+    // Load current month explicitly after migration/import.
+    const y=+yearSel.value,m=+monthSel.value;
+    const {data:row,error}=await sb.from('tracker_months').select('data').eq('user_id',currentUser.id).eq('year',y).eq('month',m).maybeSingle();
+    if(error) throw error;
+    if(row?.data) localStorage.setItem(dataKey(),JSON.stringify(row.data));
+  }catch(e){
+    console.error(e); setCloudStatus('⚠️ Sync error');
+    showAuthMsg('Cloud sync error: '+e.message);
+  }
+}
+
+async function cloudSaveActivities(a){
+  const sb=cloudClient(); if(!sb||!currentUser) return;
+  const {error}=await sb.from('tracker_activities').upsert({user_id:currentUser.id,activities:a,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(error) throw error;
+}
+
+async function cloudSaveMonth(y,m,d){
+  const sb=cloudClient(); if(!sb||!currentUser) return;
+  const {error}=await sb.from('tracker_months').upsert({user_id:currentUser.id,year:y,month:m,data:d,updated_at:new Date().toISOString()},{onConflict:'user_id,year,month'});
+  if(error) throw error;
+}
+
+async function cloudDeleteMonth(y,m){
+  const sb=cloudClient(); if(!sb||!currentUser) return;
+  const {error}=await sb.from('tracker_months').delete().eq('user_id',currentUser.id).eq('year',y).eq('month',m);
+  if(error) throw error;
+}
+
+function queueCloudMonthSave(){
+  if(!currentUser) return;
+  const y=+yearSel.value,m=+monthSel.value,d=loadData();
+  cloudSaveMonth(y,m,d).then(()=>setCloudStatus('☁️ Synced')).catch(e=>{console.error(e);setCloudStatus('⚠️ Sync error');});
+}
+
+function migrateToFiveChecks(){
+  const migrationKey='tracker_migrated_to_5_checks_v32';
+  try{
+    const saved=JSON.parse(localStorage.getItem(actsKey()));
+    if(Array.isArray(saved) && saved.length){
+      const checks=[
+        {name:'Reading',color:'#d69e2e',type:'check'},
+        {name:'Meditation',color:'#38a169',type:'check'},
+        {name:'Water Goal',color:'#38b2ac',type:'check'},
+        {name:'Early Wake-Up',color:'#805ad5',type:'check'}
+      ];
+      const hasFiveChecks=saved.slice(0,CHECK_COUNT).length===CHECK_COUNT && saved.slice(0,CHECK_COUNT).every(a=>a.type==='check');
+      if(!hasFiveChecks){
+        const first=saved[0]; const rest=saved.slice(1); const updated=[first,...checks,...rest];
+        localStorage.setItem(actsKey(),JSON.stringify(updated));
+        if(localStorage.getItem(migrationKey)!=='1'){
+          for(let y=FIRST_YEAR;y<=LAST_YEAR;y++) for(let m=0;m<12;m++){
+            const key=`tracker_${y}_${m}`,raw=localStorage.getItem(key); if(!raw) continue;
+            const oldData=JSON.parse(raw),newData={};
+            Object.keys(oldData).forEach(d=>{const rec=oldData[d]||{},shifted={};Object.keys(rec).forEach(k=>{const i=+k;shifted[i===0?0:i+4]=rec[k];});newData[d]=shifted;});
+            localStorage.setItem(key,JSON.stringify(newData));
+          }
+        }
+      }
+      localStorage.setItem(migrationKey,'1');
+    }
+  }catch(e){console.warn('Tracker migration skipped:',e);}
+}
+
+function loadActs(){
+  try{const a=JSON.parse(localStorage.getItem(actsKey()));if(a&&a.length){a.slice(0,CHECK_COUNT).forEach(x=>x.type='check');for(let i=CHECK_COUNT;i<a.length;i++)a[i].type='hours';localStorage.setItem(actsKey(),JSON.stringify(a));return a;}return JSON.parse(JSON.stringify(DEFAULT_ACTS));}
+  catch(e){return JSON.parse(JSON.stringify(DEFAULT_ACTS));}
+}
+function saveActs(a){
+  localStorage.setItem(actsKey(),JSON.stringify(a));
+  if(currentUser) cloudSaveActivities(a).then(()=>setCloudStatus('☁️ Synced')).catch(e=>{console.error(e);setCloudStatus('⚠️ Sync error');});
+}
+function loadData(){try{return JSON.parse(localStorage.getItem(dataKey()))||{};}catch(e){return {};}}
+function saveData(d){localStorage.setItem(dataKey(),JSON.stringify(d));queueCloudMonthSave();}
+
+/* --- Month / Year selectors --- */
+const monthSel=document.getElementById('month');
+MONTHS.forEach((m,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=m; monthSel.appendChild(o); });
+const yearSel=document.getElementById('year');
+for(let y=FIRST_YEAR;y<=LAST_YEAR;y++){ const o=document.createElement('option'); o.value=y; o.textContent=y; yearSel.appendChild(o); }
+migrateToFiveChecks();
+
+const now=new Date();
+monthSel.value=now.getMonth();
+yearSel.value=Math.min(Math.max(now.getFullYear(),FIRST_YEAR),LAST_YEAR);
+
+/* --- Build table --- */
+function buildTable(){
+  const acts=loadActs();
+  const y=+yearSel.value, m=+monthSel.value;
+  const nbDays=new Date(y,m+1,0).getDate();
+  const data=loadData();
+
+  /* Header: Date + activities (first 5 = checks, rest = hours) + Score */
+  const tr=document.getElementById('thead-row');
+  tr.innerHTML=`<th style="text-align:left;padding-left:12px">Date</th>` + acts.map((a,i)=>{
+    const isCheck = i<CHECK_COUNT;
+    const tag = isCheck ? `<span class="type-tag">✔️ check</span>` : `<span class="type-tag">⏱ h</span>`;
+    return `<th class="act-head">
+      <input class="act-name" value="${esc(a.name)}" title="✏️ Click to rename" onchange="renameAct(${i},this.value)">
+      <span class="act-dot" style="background:${a.color}"></span>
+      ${tag}
+      <span class="pen">✏️</span><br>
+      <button class="del-act" title="Delete this activity" onclick="delAct(${i})">✕</button>
+    </th>`;
+  }).join('')
+  + `<th>Score /${acts.length}</th>`;
+
+  /* Day rows: first 5 = checkboxes, others = hours */
+  const tbody=document.getElementById('tbody');
+  tbody.innerHTML='';
+  for(let d=1;d<=nbDays;d++){
+    const date=new Date(y,m,d);
+    const rec=data[d]||{};
+    let row=`<td class="day-cell">${d} ${MONTHS[m].slice(0,4)}.<br><span class="day-name">${DAYS[date.getDay()]}</span></td>`;
+    acts.forEach((a,i)=>{
+      if(i<CHECK_COUNT){
+        const checked = rec[i] ? true : false;
+        row+=`<td class="check-cell ${checked?'on':''}"><button class="taskcheck" onclick="toggleCheck(${d},${i})">${checked?'✔️':''}</button></td>`;
+      } else {
+        row+=`<td><input type="number" min="0" max="24" step="0.5" data-d="${d}" data-k="${i}" value="${rec[i]??''}" placeholder="0"></td>`;
+      }
+    });
+    row+=`<td class="total-day" id="tot-${d}"></td>`;
+    tbody.insertAdjacentHTML('beforeend',row);
+  }
+  tbody.querySelectorAll('input').forEach(inp=>{
+    inp.addEventListener('change',()=>{persist();updateStats();});
+    inp.addEventListener('input',()=>{persist();updateStats();});
+  });
+  updateStats();
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
+
+/* --- Checkbox toggle (instant + persist) --- */
+function toggleCheck(d,i){
+  const data=loadData();
+  data[d]=data[d]||{};
+  data[d][i]=data[d][i]?0:1;
+  saveData(data);
+  const cell=document.querySelector(`.taskcheck[onclick="toggleCheck(${d},${i})"]`).closest('td');
+  cell.classList.toggle('on', !!data[d][i]);
+  cell.querySelector('.taskcheck').textContent = data[d][i] ? '✔️' : '';
+  updateStats();
+}
+
+function persist(){
+  const data=loadData(); /* keep checkbox values, only refresh hour inputs */
+  document.querySelectorAll('#tbody input').forEach(inp=>{
+    const d=inp.dataset.d, k=+inp.dataset.k;
+    data[d]=data[d]||{};
+    data[d][k]=inp.value===''?0:+inp.value;
+  });
+  saveData(data);
+}
+
+/* --- Activity editing --- */
+function renameAct(i,name){
+  const acts=loadActs();
+  acts[i].name=name.trim()||('Activity '+(i+1));
+  saveActs(acts);
+  buildTable();
+}
+function addActivity(){
+  const acts=loadActs();
+  if(acts.length>=10) return alert("Maximum 10 activities to keep the table readable. The first 5 are daily checks; new activities are HOURS.");
+  const name=prompt("Name of the new activity (it will be an HOURS activity):");
+  if(!name||!name.trim()) return;
+  acts.push({name:name.trim(),color:PALETTE[acts.length%PALETTE.length],type:'hours'});
+  saveActs(acts);
+  buildTable();
+}
+function delAct(i){
+  const acts=loadActs();
+  if(acts.length<=1) return alert("You must keep at least 1 activity!");
+  if(i<CHECK_COUNT) return alert("❌ Daily checks cannot be deleted. You can rename them. Delete an HOURS activity instead.");
+  if(!confirm(`Delete the activity "${acts[i].name}" and all its data for THIS month?`)) return;
+  acts.splice(i,1);
+  saveActs(acts);
+  const data=loadData();
+  Object.keys(data).forEach(d=>{ delete data[d][i];
+    const max=acts.length;
+    for(let k=i;k<max;k++){ if(data[d][k+1]!==undefined) data[d][k]=data[d][k+1]; }
+    delete data[d][max];
+  });
+  saveData(data);
+  buildTable();
+}
+
+/* --- Week index: 1-7 = W1, 8-14 = W2, etc. --- */
+function weekIndex(d){ return Math.min(Math.ceil(d/7),5); }
+
+function updateStats(){
+  const acts=loadActs();
+  const n=acts.length;
+  const y=+yearSel.value, m=+monthSel.value;
+  const nbDays=new Date(y,m+1,0).getDate();
+  const data=loadData();
+
+  const weekSums=acts.map(()=>[0,0,0,0,0]);
+  const monthSums=acts.map(()=>0);
+  const daysPracticed=acts.map(()=>0);
+  let totalActive=0, totalPossible=nbDays*n;
+
+  for(let d=1;d<=nbDays;d++){
+    const rec=data[d]||{};
+    let dayScore=0;
+    acts.forEach((a,i)=>{
+      const v=rec[i]||0;
+      if(v>0){ daysPracticed[i]++; dayScore++; }
+      weekSums[i][weekIndex(d)-1]+=v;
+      monthSums[i]+=v;
+    });
+    const tot=document.getElementById('tot-'+d);
+    if(tot){ tot.textContent=dayScore+'/'+n; tot.style.color=(dayScore===n)?'#38a169':''; }
+    totalActive+=dayScore;
+  }
+
+  /* Global bar */
+  const pct=totalPossible?Math.round(totalActive/totalPossible*100):0;
+  document.getElementById('globalFill').style.width=pct+'%';
+  document.getElementById('globalPct').textContent=pct+'%';
+
+  /* 🔋 BATTERY: first daily check (Prayer by default) */
+  const checkName=acts[0].name;
+  const checkDays=daysPracticed[0];
+  const bpct=Math.round(checkDays/nbDays*100);
+  document.getElementById('battery-title').textContent = `🔋 ${checkName} tracker (daily check)`;
+  const level=document.getElementById('battery-level');
+  level.style.height=bpct+'%';
+  /* Color: green ≥75%, orange 40–74%, red <40% */
+  level.style.background = bpct>=75 ? '#38a169' : (bpct>=40 ? '#d69e2e' : '#e53e3e');
+  document.getElementById('battery-pct').textContent=bpct+'%';
+  document.getElementById('battery-info').innerHTML =
+    `<b>${checkName}</b><br>✔️ ${checkDays} / ${nbDays} days checked<br>`+
+    (bpct===100 ? "🏆 Perfect month!" : bpct>=75 ? "💪 Great consistency!" : bpct>=40 ? "📈 Keep pushing!" : "🔥 Time to catch up!");
+
+  /* 📊 Bars: ALL activities */
+  let bars='';
+  acts.forEach((a,i)=>{
+    if(i<CHECK_COUNT){
+      const p=Math.round(daysPracticed[i]/nbDays*100);
+      bars+=`<div class="bar-row">
+        <label>✔️ ${esc(a.name)} <b>${daysPracticed[i]}/${nbDays} days</b><span>(${p}%)</span></label>
+        <div class="bar-track"><div class="bar-fill" style="width:${p}%;background:${a.color}"></div></div>
+      </div>`;
+    } else {
+      const p=Math.round(daysPracticed[i]/nbDays*100);
+      bars+=`<div class="bar-row">
+        <label>${esc(a.name)} <b>${monthSums[i]} h</b><span>(${daysPracticed[i]}/${nbDays} days · avg ${(monthSums[i]/nbDays).toFixed(1)} h/day)</span></label>
+        <div class="bar-track"><div class="bar-fill" style="width:${p}%;background:${a.color}"></div></div>
+      </div>`;
+    }
+  });
+  document.getElementById('bars').innerHTML=bars;
+
+  /* ⏳ Time Summary: HOURS activities only */
+  document.getElementById('time-note').textContent = `ℹ️ The first ${CHECK_COUNT} activities are daily checks and are not shown here. Only hour-based activities appear below.`;
+  const hourActs=acts.map((a,i)=>({a,i})).filter(x=>x.i>=CHECK_COUNT);
+  document.getElementById('timeBody').innerHTML=hourActs.length ? hourActs.map(({a,i})=>
+    `<tr><td style="color:${a.color}">${esc(a.name)}</td>`
+    + weekSums[i].map(v=>`<td class="num">${v?v+' h':'—'}</td>`).join('')
+    + `<td class="num" style="color:${a.color}">${monthSums[i]} h</td></tr>`).join('')
+    : `<tr><td colspan="7" style="text-align:center;color:var(--muted)">No hour-based activities yet.</td></tr>`;
+
+  /* 🥧 Pie: hours only (check has no hours to split) */
+  const hourActsOnly=hourActs.map(x=>x.a);
+  const hourSums=hourActs.map(x=>monthSums[x.i]);
+  drawPie(hourActsOnly,hourSums);
+}
+
+/* --- 🥧 Pie: hours breakdown --- */
+function drawPie(acts,monthSums){
+  const cv=document.getElementById('pieChart'),ctx=cv.getContext('2d');
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const cx=120,cy=120,r=100;
+  const total=monthSums.reduce((s,v)=>s+v,0);
+  if(total===0){
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.strokeStyle='#cbd5e0';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#a0aec0';ctx.font='14px sans-serif';ctx.textAlign='center';
+    ctx.fillText('No data yet',cx,cy);
+  } else {
+    let start=-Math.PI/2;
+    acts.forEach((a,i)=>{
+      if(monthSums[i]<=0) return;
+      const ang=monthSums[i]/total*Math.PI*2;
+      ctx.beginPath();ctx.moveTo(cx,cy);
+      ctx.arc(cx,cy,r,start,start+ang);ctx.closePath();
+      ctx.fillStyle=a.color;ctx.fill();
+      if(monthSums[i]/total>0.06){
+        const mid=start+ang/2;
+        ctx.fillStyle='#fff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';
+        ctx.fillText(Math.round(monthSums[i]/total*100)+'%',cx+Math.cos(mid)*r*0.6,cy+Math.sin(mid)*r*0.6+4);
+      }
+      start+=ang;
+    });
+    ctx.beginPath();ctx.arc(cx,cy,r*0.45,0,Math.PI*2);
+    ctx.fillStyle=getComputedStyle(document.body).getPropertyValue('--card')||'#fff';ctx.fill();
+    ctx.fillStyle='#4c51bf';ctx.font='bold 18px sans-serif';ctx.textAlign='center';
+    ctx.fillText(Math.round(total)+' h',cx,cy-2);
+    ctx.fillStyle='#718096';ctx.font='11px sans-serif';
+    ctx.fillText('month total',cx,cy+14);
+  }
+  document.getElementById('pieLegend').innerHTML=acts.map((a,i)=>
+    `<div><span class="dot" style="background:${a.color}"></span> ${esc(a.name)} — <b>${monthSums[i]} h</b></div>`).join('');
+}
+
+function resetMonth(){
+  if(confirm('Erase all data for this month?')){
+    localStorage.removeItem(dataKey());
+    if(currentUser) cloudDeleteMonth(+yearSel.value,+monthSel.value).then(()=>setCloudStatus('☁️ Synced')).catch(e=>{console.error(e);setCloudStatus('⚠️ Sync error');});
+    buildTable();
+  }
+}
+
+/* --- Themes --- */
+function setTheme(t){
+  document.body.setAttribute('data-theme',t);
+  localStorage.setItem('tracker-theme',t);
+  document.querySelectorAll('.theme-opt').forEach(o=>o.classList.toggle('on',o.dataset.t===t));
+  updateStats();
+}
+function openThemes(){
+  document.querySelectorAll('.theme-opt').forEach(o=>o.classList.toggle('on',o.dataset.t===document.body.getAttribute('data-theme')));
+  document.getElementById('m-theme').style.display='flex';
+}
+document.getElementById('m-theme').addEventListener('click',e=>{ if(e.target.id==='m-theme') e.target.style.display='none'; });
+
+monthSel.addEventListener('change',async()=>{buildTable(); if(currentUser){
+  try{const sb=cloudClient();const y=+yearSel.value,m=+monthSel.value;const {data,error}=await sb.from('tracker_months').select('data').eq('user_id',currentUser.id).eq('year',y).eq('month',m).maybeSingle();if(error)throw error;if(data?.data)localStorage.setItem(dataKey(),JSON.stringify(data.data));buildTable();}catch(e){console.error(e);setCloudStatus('⚠️ Sync error');}
+}});
+yearSel.addEventListener('change',async()=>{buildTable(); if(currentUser){
+  try{const sb=cloudClient();const y=+yearSel.value,m=+monthSel.value;const {data,error}=await sb.from('tracker_months').select('data').eq('user_id',currentUser.id).eq('year',y).eq('month',m).maybeSingle();if(error)throw error;if(data?.data)localStorage.setItem(dataKey(),JSON.stringify(data.data));else localStorage.removeItem(dataKey());buildTable();}catch(e){console.error(e);setCloudStatus('⚠️ Sync error');}
+}});
+setTheme(localStorage.getItem('tracker-theme')||'white');
+migrateToFiveChecks();
+buildTable();
+
+(async function initCloud(){
+  const sb=cloudClient();
+  if(!sb){setCloudStatus('☁️ Local mode');return;}
+  try{
+    const {data:{session}}=await sb.auth.getSession();
+    if(session?.user) await onUserReady(session.user);
+    sb.auth.onAuthStateChange((event,session)=>{
+      if(event==='SIGNED_OUT'){currentUser=null;document.getElementById('logoutBtn').style.display='none';document.getElementById('cloudUser').textContent='';setCloudStatus('☁️ Local mode');}
+    });
+  }catch(e){console.error(e);setCloudStatus('⚠️ Cloud unavailable');}
+})();
+</script>
+</body>
+</html>
